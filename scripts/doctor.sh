@@ -21,6 +21,7 @@ check_skills() { # check_skills <skills dir> <claude|codex>
   done < <(skill_dirs)
 }
 
+if wants skills; then
 section "Pinned skills"
 while IFS= read -r name; do
   if [ "$(cat "$REPO_DIR/skills/.cache/$name.commit" 2>/dev/null)" = "$(jq -r --arg n "$name" '.[$n].commit' "$REPO_DIR/skills/sources.lock.json")" ]; then
@@ -29,12 +30,15 @@ while IFS= read -r name; do
     fail "$name isn't downloaded at its locked commit (run scripts/sync.sh)"
   fi
 done < <(jq -r 'to_entries[] | select(.value.pinned) | .key' "$REPO_DIR/skills/sources.json")
+fi
 
 if use_claude; then
 section "Claude Code ($CLAUDE_DIR)"
 while IFS= read -r name; do
   src="$CLAUDE_SRC/$name"
   dest="$CLAUDE_DIR/$name"
+  if [ "$name" = settings.json ]; then wants settings || wants statusline || continue
+  else wants settings || continue; fi
 
   if [ -L "$dest" ]; then
     err "$name is still a symlink (run scripts/sync.sh to replace it with a copy)"
@@ -50,8 +54,8 @@ while IFS= read -r name; do
     done < <(find "$src" -type f ! -name .gitkeep)
     [ "$bad" = 0 ] && ok "$name/" || problems=$((problems + 1))
   elif [ "$name" = "settings.json" ]; then
-    if [ -f "$dest" ] && jq -e -n --slurpfile a "$src" --slurpfile b "$dest" \
-         '$a[0] | to_entries | all(.[]; $b[0][.key] == .value)' >/dev/null 2>&1; then
+    if [ -f "$dest" ] && claude_settings | jq -e --slurpfile b "$dest" \
+         '. | to_entries | all(.[]; $b[0][.key] == .value)' >/dev/null 2>&1; then
       ok "$name (repo values present)"
     else
       err "$name is missing repo values (run scripts/sync.sh)"
@@ -65,8 +69,9 @@ while IFS= read -r name; do
   fi
 done < <(managed_entries)
 
-check_file "$REPO_DIR/statusline/statusline.py" "$CLAUDE_DIR/statusline/statusline.py"
-check_skills "$CLAUDE_DIR/skills" claude
+if wants statusline; then check_file "$REPO_DIR/statusline/statusline.py" "$CLAUDE_DIR/statusline/statusline.py"; fi
+if wants skills; then check_skills "$CLAUDE_DIR/skills" claude; fi
+if wants mcp; then
 claude_json="$HOME/.claude.json"
 [ -n "${CLAUDE_CONFIG_DIR:-}" ] && claude_json="$CLAUDE_CONFIG_DIR/.claude.json"
 while IFS= read -r name; do
@@ -77,11 +82,12 @@ while IFS= read -r name; do
   fi
 done < <(claude_mcp_servers | jq -r 'keys[]')
 fi
+fi
 
 if use_codex; then
   section "Codex ($CODEX_DIR)"
-  check_file "$REPO_DIR/statusline/statusline.py" "$CODEX_DIR/statusline/statusline.py"
-  check_skills "$AGENTS_SKILLS_DIR" codex
+  if wants statusline; then check_file "$REPO_DIR/statusline/statusline.py" "$CODEX_DIR/statusline/statusline.py"; fi
+  if wants skills; then check_skills "$AGENTS_SKILLS_DIR" codex; fi
   if python3 "$REPO_DIR/scripts/codex-config.py" "$CODEX_DIR" --check; then :; else
     fail "config.toml is missing repo values (run scripts/sync.sh)"
   fi
@@ -89,18 +95,20 @@ fi
 
 section "Tools"
 if have_python; then ok "python3"; else fail "python3 3.11+ not found"; fi
-have claude || warn "claude not installed"
-have codex || warn "codex not installed"
+if use_claude && ! have claude; then warn "claude not installed"; fi
+if use_codex && ! have codex; then warn "codex not installed"; fi
 for tool in git jq; do
   if have "$tool"; then ok "$tool"; else err "$tool not found"; problems=$((problems + 1)); fi
 done
 
+if wants statusline; then
 section "Status line"
 claude_sample='{"model":{"display_name":"Test Model"},"context_window":{"used_percentage":42},"rate_limits":{"five_hour":{"used_percentage":23.5},"seven_day":{"used_percentage":88}}}'
 codex_sample='{"jsonrpc":"2.0","id":1,"method":"resources/read","params":{"uri":"ui://bepis-statusline/footer"}}'
 script="$REPO_DIR/statusline/statusline.py"
 if out="$(python3 "$script" <<<"$claude_sample" 2>&1)" && [ -n "$out" ]; then ok "Claude Code: $out"; else fail "Claude Code: $out"; fi
 if out="$(python3 "$script" --mcp <<<"$codex_sample" 2>&1)" && jq -e .result <<<"$out" >/dev/null 2>&1; then ok "Codex provider responds"; else fail "Codex provider: $out"; fi
+fi
 
 echo
 if [ "$problems" -eq 0 ]; then

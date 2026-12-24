@@ -3,12 +3,15 @@
 
     codex-config.py CODEX_DIR [--check | --dry-run]
 
+COMPONENTS (space separated) limits it to: mcp, statusline, settings. Default: all.
+
 Edits lines in place so comments, ordering and unrelated settings survive. The result is
 parsed and compared with the intended merge before anything is written; on a mismatch
 nothing is touched. Exit codes: 0 up to date or written, 3 changes needed (--check).
 """
 
 import json
+import os
 import re
 import shutil
 import sys
@@ -30,6 +33,21 @@ def codex_server(server):
         out["env_http_headers"] = server["headersEnv"]
     if "envVars" in server:
         out["env_vars"] = server["envVars"]
+    return out
+
+
+def select(template, components):
+    """Split codex/config.toml into its status line and everything else."""
+    out = {}
+    for path, key, value in leaves(template):
+        statusline = path == ("mcp_servers", "bepis-statusline") or (
+            path == ("tui",) and key.startswith("status_line")
+        )
+        if ("statusline" if statusline else "settings") in components:
+            table = out
+            for part in path:
+                table = table.setdefault(part, {})
+            table[key] = value
     return out
 
 
@@ -112,9 +130,11 @@ def main():
     path_text = json.dumps(str(codex_dir), ensure_ascii=False)[1:-1]
     template = (REPO / "codex/config.toml").read_text("utf-8")
     wanted = tomllib.loads(template.replace("{{CODEX_DIR}}", path_text))
+    components = os.environ.get("COMPONENTS", "mcp statusline settings").split()
+    wanted = select(wanted, components)
     servers = json.loads((REPO / "mcp/servers.json").read_text("utf-8"))
     for name, server in servers.items():
-        if "codex" in server.get("harnesses", ["codex"]):
+        if "mcp" in components and "codex" in server.get("harnesses", ["codex"]):
             wanted.setdefault("mcp_servers", {})[name] = codex_server(server)
 
     text = config.read_text("utf-8") if config.exists() else ""

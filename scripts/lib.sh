@@ -33,9 +33,39 @@ run() {
 have() { command -v "$1" >/dev/null 2>&1; }
 have_python() { have python3 && python3 -c 'import tomllib' 2>/dev/null; }  # 3.11+
 
-# A harness is set up if its CLI is installed or it already has a config directory.
-use_claude() { have claude || [ -d "$CLAUDE_DIR" ]; }
-use_codex()  { have codex || [ -d "$CODEX_DIR" ]; }
+# What to install. In order: HARNESSES / COMPONENTS from the environment (install.sh sets
+# them), what was chosen last time on this machine, then installed harnesses + everything.
+SELECTION_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/bepis-stack/selection"
+ALL_HARNESSES="claude codex"
+ALL_COMPONENTS="skills mcp statusline settings"
+
+saved() { [ -f "$SELECTION_FILE" ] && sed -n "s/^$1=//p" "$SELECTION_FILE" || true; }
+detected_harnesses() {
+  local found=""
+  if have claude || [ -d "$CLAUDE_DIR" ]; then found="claude"; fi
+  if have codex || [ -d "$CODEX_DIR" ]; then found="$found codex"; fi
+  echo $found
+}
+HARNESSES="${HARNESSES:-$(saved harnesses)}"
+HARNESSES="${HARNESSES:-$(detected_harnesses)}"
+COMPONENTS="${COMPONENTS:-$(saved components)}"
+COMPONENTS="${COMPONENTS:-$ALL_COMPONENTS}"
+export HARNESSES COMPONENTS
+
+has_word() { case " $1 " in *" $2 "*) return 0 ;; *) return 1 ;; esac; }
+use_claude() { has_word "$HARNESSES" claude; }
+use_codex()  { has_word "$HARNESSES" codex; }
+wants()      { has_word "$COMPONENTS" "$1"; }
+
+# The parts of claude/settings.json that belong to the chosen components.
+claude_settings() {
+  local statusline=false settings=false
+  if wants statusline; then statusline=true; fi
+  if wants settings; then settings=true; fi
+  jq --argjson statusline "$statusline" --argjson settings "$settings" '
+    with_entries(select(if .key == "statusLine" then $statusline else $settings end))
+  ' "$CLAUDE_SRC/settings.json"
+}
 
 # Every skill folder in the repo, one path per line: own, mirrored, then pinned.
 skill_dirs() {
@@ -60,6 +90,7 @@ plugin_providing() {
 
 # Ask a yes/no question; default no. Non-interactive => no.
 confirm() {
+  [ "${ASSUME_YES:-0}" = 1 ] && return 0
   [ -t 0 ] || return 1
   local reply
   read -r -p "  $1 [y/N] " reply

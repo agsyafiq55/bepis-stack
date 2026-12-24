@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# Make sure git, jq, Python 3.11+ and the harness CLIs are available.
+# deps.sh tools       make sure git, jq and Python 3.11+ are available
+# deps.sh harnesses   offer to install the CLIs of the chosen harnesses
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
 
-section "Checking dependencies"
+if [ "${1:-}" = tools ]; then
+section "Checking required tools"
 
 pkg_install() {
   if have apt-get; then run sudo apt-get install -y "$@"
@@ -36,21 +38,27 @@ else
   fi
 fi
 
-if have claude; then
+exit 0
+fi
+
+section "Harness CLIs"
+if ! use_claude; then :
+elif have claude; then
   ok "claude ($(claude --version 2>/dev/null | head -1))"
 elif confirm "Claude Code CLI not found. Install it with the official installer?"; then
   run bash -c 'curl -fsSL https://claude.ai/install.sh | bash'
   export PATH="$HOME/.local/bin:$PATH"
 else
-  warn "claude not installed; plugin setup will be skipped"
+  warn "claude not installed; plugins and MCP servers will be skipped"
 fi
 
-if have codex; then
+if ! use_codex; then :
+elif have codex; then
   ok "codex ($(codex --version 2>/dev/null | head -1))"
 elif ! have npm; then
   warn "codex not installed (install it with: npm install -g @openai/codex)"
 elif confirm "Codex CLI not found. Install it with npm?"; then
   run npm install -g @openai/codex
 else
-  warn "codex not installed; Codex setup will be skipped"
+  warn "codex not installed; its files are still set up for when you install it"
 fi

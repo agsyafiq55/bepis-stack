@@ -9,9 +9,16 @@
 # - Skills are replaced as whole folders, so files dropped upstream disappear too.
 # - Other folders are copied over; files that exist only on the machine are left alone.
 # - Anything overwritten that this script didn't install itself is backed up first.
-# - A harness that isn't installed is skipped.
+# - Only the harnesses and components chosen in install.sh are synced. If that was never run:
+#   every installed harness, and everything.
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
+
+case "${1:-}" in
+  '') ;;
+  --dry-run) export DRY_RUN=1 ;;
+  *) echo "usage: scripts/sync.sh [--dry-run]" >&2; exit 2 ;;
+esac
 
 backup_dir="$CLAUDE_DIR/backups/bepis-$(date +%Y%m%d-%H%M%S)"
 changed=0 unchanged=0
@@ -50,14 +57,15 @@ copy_file() { # copy_file <src> <dest>
   ok "${2/#$HOME/~}"
 }
 
-merge_settings() { # merge_settings <src> <dest>
-  local src="$1" dest="$2" merged
+merge_settings() { # merge_settings <dest>
+  local dest="$1" merged
   if [ ! -f "$dest" ]; then
-    run cp -p "$src" "$dest"
+    if [ "$DRY_RUN" = 1 ]; then info "${C_DIM}[dry-run] would create ${dest/#$HOME/~}${C_RESET}"
+    else claude_settings > "$dest"; fi
     changed=$((changed + 1)); ok "settings.json (created)"
     return
   fi
-  merged="$(jq -s '.[0] * .[1]' "$dest" "$src")"
+  merged="$(claude_settings | jq -s '.[0] * .[1]' "$dest" -)"
   if [ "$(jq -S . "$dest")" = "$(printf '%s' "$merged" | jq -S .)" ]; then
     unchanged=$((unchanged + 1)); ok "settings.json (already up to date)"
     return
@@ -116,7 +124,7 @@ sync_claude_mcp() {
   done < <(claude_mcp_servers | jq -r 'keys[]')
 }
 
-if jq -e 'any(.[]; .pinned)' "$REPO_DIR/skills/sources.json" >/dev/null; then
+if wants skills && jq -e 'any(.[]; .pinned)' "$REPO_DIR/skills/sources.json" >/dev/null; then
   section "Fetching pinned skills"
   if [ "$DRY_RUN" = 1 ]; then
     info "${C_DIM}[dry-run] would download any missing pinned skills${C_RESET}"
@@ -131,6 +139,8 @@ run mkdir -p "$CLAUDE_DIR"
 while IFS= read -r name; do
   src="$CLAUDE_SRC/$name"
   dest="$CLAUDE_DIR/$name"
+  if [ "$name" = settings.json ]; then wants settings || wants statusline || continue
+  else wants settings || continue; fi
   materialize "$dest"
 
   if [ -d "$src" ]; then
@@ -140,31 +150,28 @@ while IFS= read -r name; do
     done < <(find "$src" -type f ! -name .gitkeep | sort)
     run mkdir -p "$dest"
   elif [ "$name" = "settings.json" ]; then
-    merge_settings "$src" "$dest"
+    merge_settings "$dest"
   else
     copy_file "$src" "$dest"
   fi
 done < <(managed_entries)
 
-copy_file "$REPO_DIR/statusline/statusline.py" "$CLAUDE_DIR/statusline/statusline.py"
-sync_skills "$CLAUDE_DIR/skills" claude
-sync_claude_mcp
-else
-  section "Claude Code"; warn "not installed, skipping"
+if wants statusline; then copy_file "$REPO_DIR/statusline/statusline.py" "$CLAUDE_DIR/statusline/statusline.py"; fi
+if wants skills; then sync_skills "$CLAUDE_DIR/skills" claude; fi
+if wants mcp; then sync_claude_mcp; fi
 fi
 
 if use_codex; then
   section "Codex → $CODEX_DIR"
-  copy_file "$REPO_DIR/statusline/statusline.py" "$CODEX_DIR/statusline/statusline.py"
-  sync_skills "$AGENTS_SKILLS_DIR" codex
+  if wants statusline; then copy_file "$REPO_DIR/statusline/statusline.py" "$CODEX_DIR/statusline/statusline.py"; fi
+  if wants skills; then sync_skills "$AGENTS_SKILLS_DIR" codex; fi
   if [ "$DRY_RUN" = 1 ]; then
     python3 "$REPO_DIR/scripts/codex-config.py" "$CODEX_DIR" --dry-run
   else
     python3 "$REPO_DIR/scripts/codex-config.py" "$CODEX_DIR"
   fi
-else
-  section "Codex"; warn "not installed, skipping"
 fi
+if [ -z "$HARNESSES" ]; then warn "no harness found; run ./install.sh to choose one"; fi
 
 echo
 info "${C_DIM}changed: $changed, already up to date: $unchanged${C_RESET}"

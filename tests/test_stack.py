@@ -88,6 +88,17 @@ class CodexConfig(unittest.TestCase):
         self.assertEqual(config["skills"]["config"], [{"name": "x", "enabled": False}])
         self.assertTrue(list(self.dir.glob("backups/*/config.toml")))
 
+    def test_components(self):
+        for components, tables in (("mcp", {"mcp_servers"}), ("statusline", {"tui", "mcp_servers"}), ("skills", set())):
+            with self.subTest(components):
+                self.file.unlink(missing_ok=True)
+                subprocess.run([sys.executable, CONFIG, self.dir], check=True, capture_output=True,
+                               env={**os.environ, "COMPONENTS": components})
+                config = tomllib.loads(self.file.read_text()) if self.file.exists() else {}
+                self.assertEqual(set(config), tables)
+                self.assertEqual("bepis-statusline" in config.get("mcp_servers", {}), components == "statusline")
+                self.assertEqual("vercel" in config.get("mcp_servers", {}), components == "mcp")
+
     def test_leaves_file_alone_when_it_cannot_merge(self):
         original = 'tui = { theme = "nord" }\n'
         self.file.write_text(original)

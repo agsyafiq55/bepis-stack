@@ -23,7 +23,23 @@ Or without cloning first (it clones to `~/Projects/bepis-stack`, override with `
 bash <(curl -fsSL https://raw.githubusercontent.com/agsyafiq55/bepis-stack/main/install.sh)
 ```
 
-Flags: `--dry-run` (show actions only), `--no-plugins` (skip Claude Code plugin installs). Needs Python 3.11+.
+The installer asks which harness you use and what to install, then lists the exact skills and MCP servers and waits for a yes. Your choices are saved in `~/.config/bepis-stack/selection`, and `scripts/sync.sh` and `scripts/doctor.sh` stick to them. Run `./install.sh` again to change them; unpicking something stops updating it but doesn't uninstall it.
+
+To skip the questions:
+
+```bash
+./install.sh --harness codex --components skills,mcp --yes
+```
+
+| Flag | Values |
+|---|---|
+| `--harness` | `claude`, `codex`, `both` |
+| `--components` | `skills`, `mcp`, `statusline`, `settings` (Claude Code theme, commands, agents, hooks), `all` |
+| `--yes` | don't ask anything, including before installing a missing harness CLI |
+| `--dry-run` | show what would happen |
+| `--no-plugins` | skip Claude Code plugins, which otherwise come with skills |
+
+Needs Python 3.11+.
 
 ## Layout
 
@@ -50,7 +66,7 @@ scripts/                 sync.sh, update-skills.py, doctor.sh, ...
 | Status line | `~/.claude/statusline/` | `~/.codex/statusline/` |
 | Settings | merged into `~/.claude/settings.json` | merged into `~/.codex/config.toml` |
 
-In merged files repo values win and everything else on the machine is kept. Anything overwritten that sync didn't install itself is backed up to `~/.claude/backups/` or `~/.codex/backups/`. Removing something from the repo doesn't uninstall it. Harnesses that aren't installed are skipped.
+In merged files repo values win and everything else on the machine is kept. Anything overwritten that sync didn't install itself is backed up to `~/.claude/backups/` or `~/.codex/backups/`. Removing something from the repo doesn't uninstall it.
 
 Run `scripts/doctor.sh` to check that a machine matches the repo.
 
