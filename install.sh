@@ -7,6 +7,7 @@
 #   ./install.sh --yes                       # no questions; unset choices use last time's, else everything
 #   ./install.sh --dry-run                   # show what would happen
 #   ./install.sh --no-plugins                # skip Claude Code plugins
+#   ./install.sh --plain                     # numbered questions instead of the full-screen picker
 #
 # On a fresh machine without a clone:
 #   bash <(curl -fsSL https://raw.githubusercontent.com/agsyafiq55/bepis-stack/main/install.sh)
@@ -36,7 +37,8 @@ while [ $# -gt 0 ]; do
     -y|--yes) ASSUME_YES=1 ;;
     --dry-run) DRY_RUN=1 ;;
     --no-plugins) WITH_PLUGINS=0 ;;
-    -h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --plain) export BEPIS_PLAIN=1 ;;
+    -h|--help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
   shift
@@ -112,57 +114,35 @@ ask_components() {
   done
 }
 
-list() { # list <heading>, items on stdin
-  local line any=0
-  info "$1"
-  while IFS= read -r line; do any=1; info "  • $line"; done
-  [ "$any" = 1 ] || info "  ${C_DIM}none${C_RESET}"
+# Full-screen picker. Returns 1 if this terminal can't show it.
+run_tui() {
+  local out status=0
+  [ "${BEPIS_PLAIN:-0}" = 0 ] && [ -t 1 ] || return 1
+  out="$(mktemp)"
+  python3 "$S/tui.py" "$out" "$PICKED_HARNESSES" "$PICKED_COMPONENTS" || status=$?
+  if [ "$status" = 0 ]; then
+    HARNESSES="$(sed -n 's/^harnesses=//p' "$out")"
+    COMPONENTS="$(sed -n 's/^components=//p' "$out")"
+  fi
+  rm -f "$out"
+  case "$status" in
+    0) return 0 ;;
+    130) cancel ;;
+    *) return 1 ;;
+  esac
 }
 
-list_skills() { # list_skills <claude|codex>
-  local d name repo plugin
-  for d in "$REPO_DIR"/skills/own/*/; do
-    [ -f "$d/SKILL.md" ] && echo "$(basename "$d") ${C_DIM}(own)${C_RESET}"
-  done
-  while IFS=$'\t' read -r name repo; do
-    if [ "$1" = claude ] && plugin="$(plugin_providing "$name")"; then
-      echo "$name ${C_DIM}(already provided by plugin $plugin, skipped)${C_RESET}"
-    else
-      echo "$name ${C_DIM}($repo)${C_RESET}"
-    fi
-  done < <(jq -r 'to_entries[] | [.key, .value.repo] | @tsv' "$REPO_DIR/skills/sources.json")
-}
+export WITH_PLUGINS
+bash "$S/deps.sh" tools   # the picker and the summary need them
 
-list_mcp() { # list_mcp <claude|codex>
-  jq -r --arg h "$1" --arg dim "$C_DIM" --arg reset "$C_RESET" '
-    to_entries[] | select((.value.harnesses // [$h]) | index($h))
-    | "\(.key) \($dim)(\(.value.url // ([.value.command] + (.value.args // []) | join(" "))))\($reset)"
-  ' "$REPO_DIR/mcp/servers.json"
-}
-
-show_plan() {
-  local h
-  section "Ready to install"
-  for h in $HARNESSES; do
-    echo
-    if [ "$h" = claude ]; then info "${C_CYAN}Claude Code${C_RESET}"; else info "${C_CYAN}Codex${C_RESET}"; fi
-    if wants skills; then
-      list_skills "$h" | list "Skills"
-      if [ "$h" = claude ] && [ "$WITH_PLUGINS" = 1 ]; then
-        awk '$1 == "plugin" { print $2 }' "$REPO_DIR/plugins/plugins.txt" | list "Plugins"
-      fi
-    fi
-    if wants mcp; then list_mcp "$h" | list "MCP servers"; fi
-    if wants statusline; then info "Status line"; info "  • model, 5-hour usage, context, weekly usage"; fi
-    if wants settings && [ "$h" = claude ]; then info "Other settings"; info "  • theme, commands, agents, hooks, output styles"; fi
-  done
-  echo
-  info "${C_DIM}Existing files are backed up before they are changed.${C_RESET}"
-}
-
+CONFIRMED=0
 if [ "$INTERACTIVE" = 1 ]; then
-  if [ -z "$PICKED_HARNESSES" ]; then ask_harness; fi
-  if [ -z "$PICKED_COMPONENTS" ]; then ask_components; fi
+  if run_tui; then
+    CONFIRMED=1
+  else
+    if [ -z "$PICKED_HARNESSES" ]; then ask_harness; fi
+    if [ -z "$PICKED_COMPONENTS" ]; then ask_components; fi
+  fi
 fi
 if [ -z "$HARNESSES" ]; then
   err "No harness found. Choose one with --harness claude, codex or both."
@@ -170,9 +150,9 @@ if [ -z "$HARNESSES" ]; then
 fi
 export HARNESSES COMPONENTS
 
-bash "$S/deps.sh" tools   # the summary needs jq
-show_plan
-if [ "$INTERACTIVE" = 1 ] && [ "$DRY_RUN" = 0 ]; then
+section "Ready to install"
+bash "$S/plan.sh"
+if [ "$INTERACTIVE" = 1 ] && [ "$CONFIRMED" = 0 ] && [ "$DRY_RUN" = 0 ]; then
   echo
   confirm "Install this?" || cancel
 fi

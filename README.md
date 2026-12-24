@@ -23,7 +23,7 @@ Or without cloning first (it clones to `~/Projects/bepis-stack`, override with `
 bash <(curl -fsSL https://raw.githubusercontent.com/agsyafiq55/bepis-stack/main/install.sh)
 ```
 
-The installer asks which harness you use and what to install, then lists the exact skills and MCP servers and waits for a yes. Your choices are saved in `~/.config/bepis-stack/selection`, and `scripts/sync.sh` and `scripts/doctor.sh` stick to them. Run `./install.sh` again to change them; unpicking something stops updating it but doesn't uninstall it.
+The installer opens a full-screen picker: choose your harness, choose what to install, then review the exact skills and MCP servers before anything happens. Move with the arrow keys, tick with Space, continue with Enter, go back with ←. Your choices are saved in `~/.config/bepis-stack/selection`, and `scripts/sync.sh` and `scripts/doctor.sh` stick to them. Run `./install.sh` again to change them; unpicking something stops updating it but doesn't uninstall it.
 
 To skip the questions:
 
@@ -36,6 +36,7 @@ To skip the questions:
 | `--harness` | `claude`, `codex`, `both` |
 | `--components` | `skills`, `mcp`, `statusline`, `settings` (Claude Code theme, commands, agents, hooks), `all` |
 | `--yes` | don't ask anything, including before installing a missing harness CLI |
+| `--plain` | numbered questions instead of the full-screen picker (used automatically if the terminal can't show it) |
 | `--dry-run` | show what would happen |
 | `--no-plugins` | skip Claude Code plugins, which otherwise come with skills |
 
