@@ -3,5 +3,8 @@
     "type": "command",
     "command": "python3 ~/.claude/statusline/statusline.py"
   },
-  "theme": "dark"
+  "theme": "custom:bepis-dark",
+  "env": {
+    "CLAUDE_CODE_SYNTAX_HIGHLIGHT": "false"
+  }
 }

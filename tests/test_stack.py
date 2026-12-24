@@ -27,8 +27,8 @@ class Statusline(unittest.TestCase):
             "context_window": {"used_percentage": 70},
             "rate_limits": {"five_hour": {"used_percentage": 23.5}, "seven_day": {"used_percentage": 100}},
         })
-        self.assertEqual(line, "\033[36mOpus\033[0m  \033[32m5h ██░░░░░░░░ 24%\033[0m  "
-                               "\033[33mctx ███████░░░ 70%\033[0m  \033[31mwk ██████████ 100%\033[0m")
+        self.assertEqual(line, "Opus  5h ██░░░░░░░░ 24%  "
+                               "ctx ███████░░░ 70%  \033[31mwk ██████████ 100%\033[0m")
 
     def test_claude_before_first_response(self):
         line = self.claude({"model": {"id": "x"}, "context_window": {"used_percentage": None}})

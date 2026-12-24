@@ -26,12 +26,13 @@ TOOL = {
         "openai/ui": {"entrypoints": [{"type": "statusline", "resourceUri": URI}]}
     },
 }
-ANSI = {"cyan": 36, "green": 32, "yellow": 33, "red": 31}
+ANSI = {"red": 31}
+RED_FROM = 85  # percent
 
 
 def segments(model, five_hour, context, weekly, cells=CELLS):
     """The layout, as (color, text) pairs. Percentages are 0-100 or None."""
-    return [("cyan", model)] + [
+    return [(None, model)] + [
         bar(label, pct, cells)
         for label, pct in (("5h", five_hour), ("ctx", context), ("wk", weekly))
     ]
@@ -41,7 +42,7 @@ def bar(label, pct, cells):
     if pct is None:
         return None, f"{label} {'░' * cells} --"
     filled = min(cells, max(0, int(pct * cells / 100)))
-    color = "green" if pct < 60 else "yellow" if pct < 85 else "red"
+    color = "red" if pct >= RED_FROM else None
     return color, f"{label} {'█' * filled}{'░' * (cells - filled)} {pct:.0f}%"
 
 
@@ -63,7 +64,7 @@ def claude_line(data, columns):
         NARROW_CELLS if columns < NARROW_BELOW else CELLS,
     )
     return "  ".join(
-        f"\033[{ANSI[color]}m{text}\033[0m" if color else f"\033[2m{text}\033[0m"
+        f"\033[{ANSI[color]}m{text}\033[0m" if color else text
         for color, text in parts
     )
 

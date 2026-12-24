@@ -53,7 +53,7 @@ skills/
 mcp/servers.json         MCP servers, one list for every harness
 statusline/statusline.py one status line for every harness
 instructions/global.md   standing rules for every session, one file for every harness
-claude/                  Claude Code only: settings, agents, commands, hooks, output styles
+claude/                  Claude Code only: settings, themes, agents, commands, hooks, output styles
 codex/config.toml        Codex only: settings
 plugins/plugins.txt      Claude Code plugins
 scripts/                 sync.sh, update-skills.py, doctor.sh, ...
@@ -105,6 +105,14 @@ Run `scripts/doctor.sh` to check that a machine matches the repo.
 
 To customise a mirrored skill, copy it to `skills/own/` under a new name; edits in `vendor/` are overwritten.
 
+## Claude Code themes
+
+`claude/themes/` has `bepis-dark` and `bepis-light`, made from the `bepis-theme` colours. Sync installs both and picks the dark one. Type `/theme` in Claude Code to switch, but the next sync sets it back to dark.
+
+Themes can't change the colours of code in diffs, so `claude/settings.json` turns those off and the code is plain text.
+
+The matching kitty colours are in my `dotfiles` repo.
+
 ## Global instructions
 
 `instructions/global.md` holds my preferences: how agents should write, work, check and use git. Harnesses load it in every session, so keep it short, and keep private details out because this repo is public. A project's own `CLAUDE.md` or `AGENTS.md` adds to it. It's guidance, not enforcement.
@@ -132,7 +140,7 @@ Vercel, Exa and Excalidraw are Codex-only here because Claude Code already gets 
 Opus 5.6  5h ██░░░░░░░░ 24%  ctx ████░░░░░░ 42%  wk ████████░░ 88%
 ```
 
-Model, 5-hour usage, context window, weekly usage. Bars show how much is **used**: green under 60%, yellow under 85%, red above. `--` means the harness hasn't reported it, which is normal until the first response, or if the plan has no such limit.
+Model, 5-hour usage, context window, weekly usage. Bars show how much is **used**: red from 85%, plain text below that. `--` means the harness hasn't reported it, which is normal until the first response, or if the plan has no such limit.
 
 Codex can't run a status line command, so there the same script runs as a small local MCP server that Codex asks for its footer (0.180+). `/statusline` switches it off.
 
