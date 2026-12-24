@@ -4,6 +4,8 @@
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CLAUDE_SRC="$REPO_DIR/claude"
 CLAUDE_DIR="${CLAUDE_DIR:-$HOME/.claude}"
+CODEX_DIR="${CODEX_HOME:-$HOME/.codex}"
+AGENTS_SKILLS_DIR="$HOME/.agents/skills"   # where Codex looks for personal skills
 DRY_RUN="${DRY_RUN:-0}"
 
 if [ -t 1 ]; then
@@ -29,6 +31,32 @@ run() {
 }
 
 have() { command -v "$1" >/dev/null 2>&1; }
+have_python() { have python3 && python3 -c 'import tomllib' 2>/dev/null; }  # 3.11+
+
+# A harness is set up if its CLI is installed or it already has a config directory.
+use_claude() { have claude || [ -d "$CLAUDE_DIR" ]; }
+use_codex()  { have codex || [ -d "$CODEX_DIR" ]; }
+
+# Every skill folder in the repo, one path per line: own, mirrored, then pinned.
+skill_dirs() {
+  local d
+  for d in "$REPO_DIR"/skills/own/*/ "$REPO_DIR"/skills/vendor/*/ "$REPO_DIR"/skills/.cache/*/; do
+    [ -f "$d/SKILL.md" ] || continue
+    d="${d%/}"
+    # Ignore cached leftovers of skills that are no longer listed.
+    case "$d" in */.cache/*) jq -e --arg n "${d##*/}" '.[$n].pinned' "$REPO_DIR/skills/sources.json" >/dev/null || continue ;; esac
+    printf '%s\n' "$d"
+  done
+}
+
+# Prints the enabled Claude plugin that already provides mirrored skill $1, if any.
+plugin_providing() {
+  local id
+  id="$(jq -r --arg n "$1" '.[$n].claudePlugin // empty' "$REPO_DIR/skills/sources.json")"
+  [ -n "$id" ] && [ -f "$CLAUDE_DIR/settings.json" ] &&
+    jq -e --arg id "$id" '.enabledPlugins[$id] == true' "$CLAUDE_DIR/settings.json" >/dev/null &&
+    printf '%s' "$id"
+}
 
 # Ask a yes/no question; default no. Non-interactive => no.
 confirm() {
@@ -44,4 +72,22 @@ managed_entries() {
   for p in "$CLAUDE_SRC"/* "$CLAUDE_SRC"/.[!.]*; do
     [ -e "$p" ] && basename "$p"
   done | sort
+}
+
+# mcp/servers.json in Claude Code's format. Secrets stay as ${VAR} references.
+claude_mcp_servers() {
+  jq '
+    with_entries(select((.value.harnesses // ["claude"]) | index("claude")))
+    | map_values(
+        if .url then
+          {type: "http", url}
+          + ( ((.headers // {})
+               + ((.headersEnv // {}) | map_values("${" + . + "}"))
+               + (if .bearerTokenEnv then {Authorization: ("Bearer ${" + .bearerTokenEnv + "}")} else {} end))
+              | if . == {} then {} else {headers: .} end )
+        else
+          {type: "stdio", command, args: (.args // []),
+           env: ((.env // {}) + ((.envVars // []) | map({(.): ("${" + . + "}")}) | add // {}))}
+        end)
+  ' "$REPO_DIR/mcp/servers.json"
 }

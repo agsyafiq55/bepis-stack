@@ -1,0 +1,13 @@
+{
+  "frontend-design": {
+    "repo": "anthropics/claude-plugins-official",
+    "path": "plugins/frontend-design/skills/frontend-design",
+    "claudePlugin": "frontend-design@claude-plugins-official"
+  },
+  "design-taste-frontend": {
+    "repo": "Leonxlnx/taste-skill",
+    "path": "skills/taste-skill",
+    "claudePlugin": "taste-skill@taste-skill",
+    "pinned": true
+  }
+}

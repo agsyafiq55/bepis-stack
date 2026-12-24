@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# bepis-stack bootstrap: deps → sync into ~/.claude → plugins → doctor.
+# bepis-stack bootstrap: deps → sync into each harness → plugins → doctor.
 #
 #   ./install.sh                # full setup
 #   ./install.sh --dry-run      # show what would happen

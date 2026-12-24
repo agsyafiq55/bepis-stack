@@ -1,0 +1,13 @@
+# Merged into ~/.codex/config.toml by scripts/sync.sh. Repo values win; everything else
+# in that file is left alone. {{CODEX_DIR}} becomes the absolute path of ~/.codex.
+# MCP servers you use as tools go in mcp/servers.json, not here.
+
+[tui]
+# Drawn by statusline/statusline.py (needs Codex 0.180+).
+status_line_provider = { server = "bepis-statusline", tool = "statusline" }
+# Built-in text version, used if the provider is switched off.
+status_line = ["model", "five-hour-limit", "context-used", "weekly-limit"]
+
+[mcp_servers.bepis-statusline]
+command = "python3"
+args = ["-u", "{{CODEX_DIR}}/statusline/statusline.py", "--mcp"]

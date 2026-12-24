@@ -1,0 +1,14 @@
+{
+  "design-taste-frontend": {
+    "repo": "Leonxlnx/taste-skill",
+    "path": "skills/taste-skill",
+    "commit": "bada7b70eb0c0f0d59ebfeac5c3022d54646b0eb",
+    "tree": "de5b177299737cfe1239e655fc0f38251b01bd3e"
+  },
+  "frontend-design": {
+    "repo": "anthropics/claude-plugins-official",
+    "path": "plugins/frontend-design/skills/frontend-design",
+    "commit": "c9308d8f85c0dd11919e9c9620743e5246980241",
+    "tree": "d79e2a5bb4df4a386c2adcdd9ab8709bba28c3f6"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "vercel": {
+    "url": "https://mcp.vercel.com",
+    "harnesses": ["codex"]
+  },
+  "exa": {
+    "url": "https://mcp.exa.ai/mcp",
+    "harnesses": ["codex"]
+  },
+  "excalidraw": {
+    "url": "https://mcp.excalidraw.com/mcp",
+    "harnesses": ["codex"]
+  }
+}

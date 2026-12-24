@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Make sure git, jq and the claude CLI are available.
+# Make sure git, jq, Python 3.11+ and the harness CLIs are available.
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
 
@@ -25,6 +25,17 @@ for tool in git jq; do
   fi
 done
 
+if have_python; then
+  ok "python3 ($(python3 --version | cut -d' ' -f2))"
+else
+  warn "Python 3.11+ missing, installing"
+  pkg_install python3
+  if [ "$DRY_RUN" != 1 ] && ! have_python; then
+    err "python3 is still older than 3.11; install a newer one and re-run"
+    exit 1
+  fi
+fi
+
 if have claude; then
   ok "claude ($(claude --version 2>/dev/null | head -1))"
 elif confirm "Claude Code CLI not found. Install it with the official installer?"; then
@@ -32,4 +43,14 @@ elif confirm "Claude Code CLI not found. Install it with the official installer?
   export PATH="$HOME/.local/bin:$PATH"
 else
   warn "claude not installed; plugin setup will be skipped"
+fi
+
+if have codex; then
+  ok "codex ($(codex --version 2>/dev/null | head -1))"
+elif ! have npm; then
+  warn "codex not installed (install it with: npm install -g @openai/codex)"
+elif confirm "Codex CLI not found. Install it with npm?"; then
+  run npm install -g @openai/codex
+else
+  warn "codex not installed; Codex setup will be skipped"
 fi

@@ -1,11 +1,37 @@
 #!/usr/bin/env bash
-# Check that ~/.claude has what the repo defines and the status line renders.
+# Check that each installed harness has what the repo defines and the status line renders.
 set -uo pipefail
 source "$(dirname "$0")/lib.sh"
 
 problems=0
 
-section "Files in $CLAUDE_DIR match the repo"
+fail() { err "$1"; problems=$((problems + 1)); }
+
+check_file() { # check_file <src> <dest>
+  if cmp -s "$1" "$2"; then ok "${2/#$HOME/~}"; else fail "${2/#$HOME/~} is missing or differs (run scripts/sync.sh)"; fi
+}
+
+check_skills() { # check_skills <skills dir> <claude|codex>
+  local src name plugin
+  while IFS= read -r src; do
+    name="${src##*/}"
+    if [ "$2" = claude ] && plugin="$(plugin_providing "$name")"; then ok "skill $name (from plugin $plugin)"
+    elif diff -rq -x .bepis-stack "$src" "$1/$name" >/dev/null 2>&1; then ok "skill $name"
+    else fail "skill $name is missing or differs (run scripts/sync.sh)"; fi
+  done < <(skill_dirs)
+}
+
+section "Pinned skills"
+while IFS= read -r name; do
+  if [ "$(cat "$REPO_DIR/skills/.cache/$name.commit" 2>/dev/null)" = "$(jq -r --arg n "$name" '.[$n].commit' "$REPO_DIR/skills/sources.lock.json")" ]; then
+    ok "$name"
+  else
+    fail "$name isn't downloaded at its locked commit (run scripts/sync.sh)"
+  fi
+done < <(jq -r 'to_entries[] | select(.value.pinned) | .key' "$REPO_DIR/skills/sources.json")
+
+if use_claude; then
+section "Claude Code ($CLAUDE_DIR)"
 while IFS= read -r name; do
   src="$CLAUDE_SRC/$name"
   dest="$CLAUDE_DIR/$name"
@@ -39,27 +65,42 @@ while IFS= read -r name; do
   fi
 done < <(managed_entries)
 
+check_file "$REPO_DIR/statusline/statusline.py" "$CLAUDE_DIR/statusline/statusline.py"
+check_skills "$CLAUDE_DIR/skills" claude
+claude_json="$HOME/.claude.json"
+[ -n "${CLAUDE_CONFIG_DIR:-}" ] && claude_json="$CLAUDE_CONFIG_DIR/.claude.json"
+while IFS= read -r name; do
+  if [ "$(claude_mcp_servers | jq -cS --arg n "$name" '.[$n]')" = "$(jq -cS --arg n "$name" '.mcpServers[$n]' "$claude_json" 2>/dev/null)" ]; then
+    ok "MCP server $name"
+  else
+    fail "MCP server $name is missing or differs (run scripts/sync.sh)"
+  fi
+done < <(claude_mcp_servers | jq -r 'keys[]')
+fi
+
+if use_codex; then
+  section "Codex ($CODEX_DIR)"
+  check_file "$REPO_DIR/statusline/statusline.py" "$CODEX_DIR/statusline/statusline.py"
+  check_skills "$AGENTS_SKILLS_DIR" codex
+  if python3 "$REPO_DIR/scripts/codex-config.py" "$CODEX_DIR" --check; then :; else
+    fail "config.toml is missing repo values (run scripts/sync.sh)"
+  fi
+fi
+
 section "Tools"
-for tool in git jq claude; do
+if have_python; then ok "python3"; else fail "python3 3.11+ not found"; fi
+have claude || warn "claude not installed"
+have codex || warn "codex not installed"
+for tool in git jq; do
   if have "$tool"; then ok "$tool"; else err "$tool not found"; problems=$((problems + 1)); fi
 done
 
-section "Settings"
-if jq empty "$CLAUDE_SRC/settings.json" 2>/dev/null; then
-  ok "claude/settings.json is valid JSON"
-else
-  err "claude/settings.json is not valid JSON"
-  problems=$((problems + 1))
-fi
-
 section "Status line"
-sample='{"model":{"display_name":"Test Model"},"context_window":{"used_percentage":42,"total_input_tokens":12000,"total_output_tokens":3400},"cost":{"total_cost_usd":0.0123}}'
-if out="$(printf '%s' "$sample" | "$CLAUDE_DIR/statusline/statusline.sh" 2>&1)" && [ -n "$out" ]; then
-  ok "renders: $out"
-else
-  err "installed statusline.sh failed: $out"
-  problems=$((problems + 1))
-fi
+claude_sample='{"model":{"display_name":"Test Model"},"context_window":{"used_percentage":42},"rate_limits":{"five_hour":{"used_percentage":23.5},"seven_day":{"used_percentage":88}}}'
+codex_sample='{"jsonrpc":"2.0","id":1,"method":"resources/read","params":{"uri":"ui://bepis-statusline/footer"}}'
+script="$REPO_DIR/statusline/statusline.py"
+if out="$(python3 "$script" <<<"$claude_sample" 2>&1)" && [ -n "$out" ]; then ok "Claude Code: $out"; else fail "Claude Code: $out"; fi
+if out="$(python3 "$script" --mcp <<<"$codex_sample" 2>&1)" && jq -e .result <<<"$out" >/dev/null 2>&1; then ok "Codex provider responds"; else fail "Codex provider: $out"; fi
 
 echo
 if [ "$problems" -eq 0 ]; then

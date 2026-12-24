@@ -1,0 +1,52 @@
+# Checks mirrored skills for upstream changes and opens a PR to review them.
+# Needs Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests".
+name: Update skills
+
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency: update-skills
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Pull upstream skills
+        id: pull
+        run: python3 scripts/update-skills.py
+        continue-on-error: true # still open a PR for the skills that did update
+      - name: Open or refresh the PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add skills/vendor skills/sources.lock.json
+          if git diff --cached --quiet; then echo "Nothing new upstream."; exit 0; fi
+          body="$(
+            echo "Upstream changes to mirrored skills. Skills are instructions your agents follow, so read the diff before merging."
+            echo
+            jq -r --slurpfile old <(git show HEAD:skills/sources.lock.json) '
+              to_entries[] | select(.value.commit != $old[0][.key].commit)
+              | "- **\(.key)**: https://github.com/\(.value.repo)/compare/\($old[0][.key].commit // "new")...\(.value.commit)"
+            ' skills/sources.lock.json
+          )"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c update-skills
+          git commit -qm "Update mirrored skills"
+          git push -f origin update-skills
+          if [ "$(gh pr list --head update-skills --state open --json number --jq length)" = 0 ]; then
+            gh pr create --head update-skills --title "Update mirrored skills" --body "$body"
+          else
+            gh pr edit update-skills --body "$body"
+          fi
+      - name: Report failed sources
+        if: steps.pull.outcome == 'failure'
+        run: echo "::error::Some skills could not be updated; see the pull step." && exit 1
