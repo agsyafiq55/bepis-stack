@@ -141,3 +141,5 @@ Codex can't run a status line command, so there the same script runs as a small 
 ```bash
 python3 -m unittest discover tests
 ```
+
+GitHub Actions runs these on every pull request and every push to `main`, on Python 3.11 and 3.14, and checks the shell scripts with ShellCheck.
