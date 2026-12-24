@@ -79,6 +79,7 @@ Run `scripts/doctor.sh` to check that a machine matches the repo.
 |---|---|---|
 | `i-have-adhd` | answers lead with the next action, in short numbered steps | a short version is always on through the global instructions; type `/i-have-adhd` (Codex: `$i-have-adhd`) for the full rules |
 | `explain-visually` | one-page visual explanations in the browser, using few tokens | ask to visualise, diagram or "show me" something |
+| `bepis-theme` | my colour theme, light and dark, with rules for using it | picked up automatically, or say "use my theme" |
 | `frontend-design`, `design-taste-frontend` | better-looking UI and websites | picked up automatically |
 
 `explain-visually` keeps the agent's part small: it writes only the content, and a script adds the styling. Pages are saved in `~/.agents/diagrams/`. Diagrams load Mermaid from a CDN, so they need internet.
