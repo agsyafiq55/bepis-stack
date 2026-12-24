@@ -15,7 +15,7 @@ import time
 GAP = 3
 CELLS = 10
 NARROW_CELLS = 5
-NARROW_BELOW = 98  # columns
+NARROW_BELOW = 93  # columns
 
 URI = "ui://bepis-statusline/footer"
 TOOL = {
@@ -36,7 +36,7 @@ def groups(model, context, five_hour, resets_at, weekly, cells=CELLS):
     """The layout: groups of (color, text) spans. Percentages are 0-100 or None, resets_at is Unix seconds or None."""
     five = bar("5h", five_hour, cells)
     if resets_at:
-        five.append(("grey", time.strftime(" resets %H:%M", time.localtime(resets_at))))
+        five.append(("grey", time.strftime(" ⟳ %H:%M", time.localtime(resets_at))))
     return [[(None, model)], bar("ctx", context, cells), five, bar("wk", weekly, cells)]
 
 

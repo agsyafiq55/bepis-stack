@@ -30,7 +30,7 @@ class Statusline(unittest.TestCase):
         })
         self.assertIn("\033[31m██████████\033[0m\033[31m 100%\033[0m", line)
         self.assertEqual(re.sub(r"\033\[\d+m", "", line),
-                         "Opus   ctx ███████░░░ 70%   5h ██░░░░░░░░ 24% resets 10:30   wk ██████████ 100%")
+                         "Opus   ctx ███████░░░ 70%   5h ██░░░░░░░░ 24% ⟳ 10:30   wk ██████████ 100%")
 
     def test_claude_before_first_response(self):
         line = self.claude({"model": {"id": "x"}, "context_window": {"used_percentage": None}})
@@ -51,7 +51,7 @@ class Statusline(unittest.TestCase):
         only_weekly = {"account": {"rate_limits": [{"primary_limit": weekly, "secondary_limit": None}]}, "thread": thread}
         both = {"account": {"rate_limits": [{"primary_limit": five, "secondary_limit": weekly}]}, "thread": thread}
         self.assertEqual(self.codex(only_weekly), ["GPT", "ctx ░░░░░░░░░░ 9%", "5h ░░░░░░░░░░ --", "wk ████░░░░░░ 40%"])
-        self.assertEqual(self.codex(both)[2], "5h ██████████ 120% resets 10:30")
+        self.assertEqual(self.codex(both)[2], "5h ██████████ 120% ⟳ 10:30")
 
 
 class ExplainVisually(unittest.TestCase):
