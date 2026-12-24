@@ -137,7 +137,7 @@ Vercel, Exa and Excalidraw are Codex-only here because Claude Code already gets 
 ## Status line
 
 ```
-Opus 5.6   ctx ━━━━────── 42%   5h ━━──────── 24% resets 18:30   wk ━━━━━━━━── 88%
+Opus 5.6   ctx ████░░░░░░ 42%   5h ██░░░░░░░░ 24% resets 18:30   wk ████████░░ 88%
 ```
 
 Model, context window, 5-hour usage and when it resets (local time), weekly usage. Bars show how much is **used**: red from 85%, plain text below that, with labels and the reset time in grey. `--` means the harness hasn't reported it, which is normal until the first response, or if the plan has no such limit.

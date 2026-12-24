@@ -45,8 +45,8 @@ def bar(label, pct, cells):
     color = "red" if pct is not None and pct >= RED_FROM else None
     return [
         ("grey", f"{label} "),
-        (color, "━" * filled),
-        ("grey", "─" * (cells - filled)),
+        (color, "█" * filled),
+        ("grey", "░" * (cells - filled)),
         ("grey", " --") if pct is None else (color, f" {pct:.0f}%"),
     ]
 
