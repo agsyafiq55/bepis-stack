@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""One status line for every harness: <model> <5h usage> <context> <weekly usage>.
+"""One status line for every harness: <model> <context> <5h usage and reset time> <weekly usage>.
 
     statusline.py          Claude Code: session JSON on stdin, one ANSI line on stdout
     statusline.py --mcp    Codex CLI: stdio MCP server acting as a status line provider
@@ -10,10 +10,12 @@ Every bar shows how much is *used*. Data the harness hasn't reported yet shows a
 import json
 import os
 import sys
+import time
 
+GAP = 3
 CELLS = 10
 NARROW_CELLS = 5
-NARROW_BELOW = 84  # columns
+NARROW_BELOW = 93  # columns
 
 URI = "ui://bepis-statusline/footer"
 TOOL = {
@@ -26,24 +28,27 @@ TOOL = {
         "openai/ui": {"entrypoints": [{"type": "statusline", "resourceUri": URI}]}
     },
 }
-ANSI = {"red": 31}
+ANSI = {"red": 31, "grey": 90}
 RED_FROM = 85  # percent
 
 
-def segments(model, five_hour, context, weekly, cells=CELLS):
-    """The layout, as (color, text) pairs. Percentages are 0-100 or None."""
-    return [(None, model)] + [
-        bar(label, pct, cells)
-        for label, pct in (("5h", five_hour), ("ctx", context), ("wk", weekly))
-    ]
+def groups(model, context, five_hour, resets_at, weekly, cells=CELLS):
+    """The layout: groups of (color, text) spans. Percentages are 0-100 or None, resets_at is Unix seconds or None."""
+    five = bar("5h", five_hour, cells)
+    if resets_at:
+        five.append(("grey", time.strftime(" ⟳ %H:%M", time.localtime(resets_at))))
+    return [[(None, model)], bar("ctx", context, cells), five, bar("wk", weekly, cells)]
 
 
 def bar(label, pct, cells):
-    if pct is None:
-        return None, f"{label} {'░' * cells} --"
-    filled = min(cells, max(0, int(pct * cells / 100)))
-    color = "red" if pct >= RED_FROM else None
-    return color, f"{label} {'█' * filled}{'░' * (cells - filled)} {pct:.0f}%"
+    filled = min(cells, max(0, int((pct or 0) * cells / 100)))
+    color = "red" if pct is not None and pct >= RED_FROM else None
+    return [
+        ("grey", f"{label} "),
+        (color, "█" * filled),
+        ("grey", "░" * (cells - filled)),
+        ("grey", " --") if pct is None else (color, f" {pct:.0f}%"),
+    ]
 
 
 def dig(data, *keys):
@@ -56,16 +61,17 @@ def dig(data, *keys):
 
 
 def claude_line(data, columns):
-    parts = segments(
+    parts = groups(
         dig(data, "model", "display_name") or dig(data, "model", "id") or "Claude",
-        dig(data, "rate_limits", "five_hour", "used_percentage"),
         dig(data, "context_window", "used_percentage"),
+        dig(data, "rate_limits", "five_hour", "used_percentage"),
+        dig(data, "rate_limits", "five_hour", "resets_at"),
         dig(data, "rate_limits", "seven_day", "used_percentage"),
         NARROW_CELLS if columns < NARROW_BELOW else CELLS,
     )
-    return "  ".join(
-        f"\033[{ANSI[color]}m{text}\033[0m" if color else text
-        for color, text in parts
+    return (" " * GAP).join(
+        "".join(f"\033[{ANSI[color]}m{text}\033[0m" if color and text else text for color, text in spans)
+        for spans in parts
     )
 
 
@@ -80,19 +86,24 @@ def codex_tree(state):
             window = limit.get(slot)
             if window:
                 key = window.get("window_minutes") or minutes
-                windows.setdefault(key, window.get("used_percent"))
-    parts = segments(
+                windows.setdefault(key, window)
+    parts = groups(
         dig(state, "thread", "model", "display_name") or "Codex",
-        windows.get(300),
         dig(state, "thread", "usage", "context", "used_percentage"),
-        windows.get(10080),
+        dig(windows, 300, "used_percent"),
+        dig(windows, 300, "resets_at"),
+        dig(windows, 10080, "used_percent"),
     )
     return {
         "type": "row",
-        "props": {"gap": 2, "rowGap": 0, "wrap": "wrap"},
+        "props": {"gap": GAP, "rowGap": 0, "wrap": "wrap"},
         "children": [
-            {"type": "text", "props": {"color": color} if color else {}, "children": [text]}
-            for color, text in parts
+            {
+                "type": "text",
+                "props": {"color": "red"} if any(color == "red" for color, _ in spans) else {},
+                "children": ["".join(text for _, text in spans)],
+            }
+            for spans in parts
         ],
     }
 

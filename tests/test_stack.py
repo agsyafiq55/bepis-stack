@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -18,17 +19,18 @@ CONFIG = REPO / "scripts/codex-config.py"
 class Statusline(unittest.TestCase):
     def claude(self, data, columns=120):
         out = subprocess.run([sys.executable, STATUSLINE], input=json.dumps(data), text=True,
-                             capture_output=True, check=True, env={**os.environ, "COLUMNS": str(columns)})
+                             capture_output=True, check=True, env={**os.environ, "COLUMNS": str(columns), "TZ": "UTC"})
         return out.stdout.strip()
 
     def test_claude_order_and_values(self):
         line = self.claude({
             "model": {"display_name": "Opus"},
             "context_window": {"used_percentage": 70},
-            "rate_limits": {"five_hour": {"used_percentage": 23.5}, "seven_day": {"used_percentage": 100}},
+            "rate_limits": {"five_hour": {"used_percentage": 23.5, "resets_at": 1767263400}, "seven_day": {"used_percentage": 100}},
         })
-        self.assertEqual(line, "Opus  5h ██░░░░░░░░ 24%  "
-                               "ctx ███████░░░ 70%  \033[31mwk ██████████ 100%\033[0m")
+        self.assertIn("\033[31m██████████\033[0m\033[31m 100%\033[0m", line)
+        self.assertEqual(re.sub(r"\033\[\d+m", "", line),
+                         "Opus   ctx ███████░░░ 70%   5h ██░░░░░░░░ 24% ⟳ 10:30   wk ██████████ 100%")
 
     def test_claude_before_first_response(self):
         line = self.claude({"model": {"id": "x"}, "context_window": {"used_percentage": None}})
@@ -38,18 +40,18 @@ class Statusline(unittest.TestCase):
         request = {"jsonrpc": "2.0", "id": 1, "method": "resources/read", "params": {
             "uri": "ui://bepis-statusline/footer", "_meta": {"com.openai/codex-statusline-state": state}}}
         out = subprocess.run([sys.executable, STATUSLINE, "--mcp"], input=json.dumps(request) + "\n",
-                             text=True, capture_output=True, check=True)
+                             text=True, capture_output=True, check=True, env={**os.environ, "TZ": "UTC"})
         tree = json.loads(json.loads(out.stdout)["result"]["contents"][0]["text"])
         return [child["children"][0] for child in tree["children"]]
 
     def test_codex_matches_windows_by_duration(self):
         weekly = {"used_percent": 40, "window_minutes": 10080, "resets_at": None}
-        five = {"used_percent": 120, "window_minutes": 300, "resets_at": None}
+        five = {"used_percent": 120, "window_minutes": 300, "resets_at": 1767263400}
         thread = {"model": {"display_name": "GPT"}, "usage": {"context": {"used_percentage": 9}}}
         only_weekly = {"account": {"rate_limits": [{"primary_limit": weekly, "secondary_limit": None}]}, "thread": thread}
         both = {"account": {"rate_limits": [{"primary_limit": five, "secondary_limit": weekly}]}, "thread": thread}
-        self.assertEqual(self.codex(only_weekly), ["GPT", "5h ░░░░░░░░░░ --", "ctx ░░░░░░░░░░ 9%", "wk ████░░░░░░ 40%"])
-        self.assertEqual(self.codex(both)[1], "5h ██████████ 120%")
+        self.assertEqual(self.codex(only_weekly), ["GPT", "ctx ░░░░░░░░░░ 9%", "5h ░░░░░░░░░░ --", "wk ████░░░░░░ 40%"])
+        self.assertEqual(self.codex(both)[2], "5h ██████████ 120% ⟳ 10:30")
 
 
 class ExplainVisually(unittest.TestCase):
