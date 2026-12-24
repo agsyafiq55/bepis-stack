@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -27,8 +28,9 @@ class Statusline(unittest.TestCase):
             "context_window": {"used_percentage": 70},
             "rate_limits": {"five_hour": {"used_percentage": 23.5, "resets_at": 1767263400}, "seven_day": {"used_percentage": 100}},
         })
-        self.assertEqual(line, "Opus  5h ██░░░░░░░░ 24%  \033[90mresets 10:30\033[0m  "
-                               "ctx ███████░░░ 70%  \033[31mwk ██████████ 100%\033[0m")
+        self.assertIn("\033[31m━━━━━━━━━━\033[0m\033[31m 100%\033[0m", line)
+        self.assertEqual(re.sub(r"\033\[\d+m", "", line),
+                         "Opus   ctx ━━━━━━━─── 70%   5h ━━──────── 24% resets 10:30   wk ━━━━━━━━━━ 100%")
 
     def test_claude_before_first_response(self):
         line = self.claude({"model": {"id": "x"}, "context_window": {"used_percentage": None}})
@@ -48,8 +50,8 @@ class Statusline(unittest.TestCase):
         thread = {"model": {"display_name": "GPT"}, "usage": {"context": {"used_percentage": 9}}}
         only_weekly = {"account": {"rate_limits": [{"primary_limit": weekly, "secondary_limit": None}]}, "thread": thread}
         both = {"account": {"rate_limits": [{"primary_limit": five, "secondary_limit": weekly}]}, "thread": thread}
-        self.assertEqual(self.codex(only_weekly), ["GPT", "5h ░░░░░░░░░░ --", "ctx ░░░░░░░░░░ 9%", "wk ████░░░░░░ 40%"])
-        self.assertEqual(self.codex(both)[1:3], ["5h ██████████ 120%", "resets 10:30"])
+        self.assertEqual(self.codex(only_weekly), ["GPT", "ctx ────────── 9%", "5h ────────── --", "wk ━━━━────── 40%"])
+        self.assertEqual(self.codex(both)[2], "5h ━━━━━━━━━━ 120% resets 10:30")
 
 
 class ExplainVisually(unittest.TestCase):
