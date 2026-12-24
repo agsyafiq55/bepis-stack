@@ -79,7 +79,14 @@ merge_settings() { # merge_settings <dest>
   changed=$((changed + 1)); ok "settings.json (merged)"
 }
 
-MARKER=.bepis-stack   # present in skill folders this script installed
+MARKER=.bepis-stack   # in skill folders this script installed; holds a checksum of the contents
+
+checksum() { # checksum <dir>
+  (cd "$1" && find . -type f ! -path "./$MARKER" -exec cksum {} + | LC_ALL=C sort | cksum)
+}
+unedited() { # unedited <dir>: exactly what this script installed
+  [ -f "$1/$MARKER" ] && [ "$(cat "$1/$MARKER")" = "$(checksum "$1")" ]
+}
 
 sync_skill() { # sync_skill <src dir> <skills dir>
   local src="$1" dest="$2/${1##*/}"
@@ -87,11 +94,11 @@ sync_skill() { # sync_skill <src dir> <skills dir>
     unchanged=$((unchanged + 1))
     return
   fi
-  if [ -L "$dest" ] || { [ -e "$dest" ] && [ ! -f "$dest/$MARKER" ]; }; then backup "$dest"; fi
+  if [ -L "$dest" ] || { [ -e "$dest" ] && ! unedited "$dest"; }; then backup "$dest"; fi
   run mkdir -p "$2"
   run rm -rf "$dest"
   run cp -a "$src" "$dest"
-  run touch "$dest/$MARKER"
+  if [ "$DRY_RUN" != 1 ]; then checksum "$dest" > "$dest/$MARKER"; fi
   changed=$((changed + 1)); ok "${dest/#$HOME/~}"
 }
 
@@ -156,6 +163,9 @@ while IFS= read -r name; do
   fi
 done < <(managed_entries)
 
+# These moved out of claude/, so the loop above no longer replaces their old symlinks.
+if wants statusline; then materialize "$CLAUDE_DIR/statusline"; fi
+if wants skills; then materialize "$CLAUDE_DIR/skills"; fi
 if wants statusline; then copy_file "$REPO_DIR/statusline/statusline.py" "$CLAUDE_DIR/statusline/statusline.py"; fi
 if wants skills; then sync_skills "$CLAUDE_DIR/skills" claude; fi
 if wants mcp; then sync_claude_mcp; fi
@@ -166,9 +176,9 @@ if use_codex; then
   if wants statusline; then copy_file "$REPO_DIR/statusline/statusline.py" "$CODEX_DIR/statusline/statusline.py"; fi
   if wants skills; then sync_skills "$AGENTS_SKILLS_DIR" codex; fi
   if [ "$DRY_RUN" = 1 ]; then
-    python3 "$REPO_DIR/scripts/codex-config.py" "$CODEX_DIR" --dry-run
+    python3 "$REPO_DIR/scripts/codex-config.py" "$CODEX_DIR" --dry-run || true   # it says why
   else
-    python3 "$REPO_DIR/scripts/codex-config.py" "$CODEX_DIR"
+    python3 "$REPO_DIR/scripts/codex-config.py" "$CODEX_DIR" || true   # it says why; doctor.sh reports it
   fi
 fi
 if [ -z "$HARNESSES" ]; then warn "no harness found; run ./install.sh to choose one"; fi

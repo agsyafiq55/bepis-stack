@@ -73,8 +73,12 @@ skill_dirs() {
   for d in "$REPO_DIR"/skills/own/*/ "$REPO_DIR"/skills/vendor/*/ "$REPO_DIR"/skills/.cache/*/; do
     [ -f "$d/SKILL.md" ] || continue
     d="${d%/}"
-    # Ignore cached leftovers of skills that are no longer listed.
-    case "$d" in */.cache/*) jq -e --arg n "${d##*/}" '.[$n].pinned' "$REPO_DIR/skills/sources.json" >/dev/null || continue ;; esac
+    # Ignore leftover copies of skills that were unlisted or switched to/from pinned.
+    case "$d" in
+      */skills/own/*) ;;
+      */.cache/*) jq -e --arg n "${d##*/}" '.[$n].pinned == true' "$REPO_DIR/skills/sources.json" >/dev/null || continue ;;
+      *) jq -e --arg n "${d##*/}" 'has($n) and .[$n].pinned != true' "$REPO_DIR/skills/sources.json" >/dev/null || continue ;;
+    esac
     printf '%s\n' "$d"
   done
 }

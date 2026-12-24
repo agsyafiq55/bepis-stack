@@ -67,7 +67,7 @@ scripts/                 sync.sh, update-skills.py, doctor.sh, ...
 | Status line | `~/.claude/statusline/` | `~/.codex/statusline/` |
 | Settings | merged into `~/.claude/settings.json` | merged into `~/.codex/config.toml` |
 
-In merged files repo values win and everything else on the machine is kept. Anything overwritten that sync didn't install itself is backed up to `~/.claude/backups/` or `~/.codex/backups/`. Removing something from the repo doesn't uninstall it.
+In merged files repo values win and everything else on the machine is kept. Anything overwritten that sync didn't install itself is backed up to `~/.claude/backups/` or `~/.codex/backups/`. Removing something from the repo doesn't uninstall it. Skills are replaced as whole folders, so edit them here; if you edited an installed copy, it's backed up first.
 
 Run `scripts/doctor.sh` to check that a machine matches the repo.
 

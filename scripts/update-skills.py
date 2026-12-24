@@ -69,6 +69,14 @@ def stamp(name):
     return CACHE / f"{name}.commit"
 
 
+def discard(name):
+    """Delete this skill's copies, wherever they are."""
+    stamp(name).unlink(missing_ok=True)
+    for copy in (VENDOR / name, CACHE / name):
+        if copy.exists():
+            shutil.rmtree(copy)
+
+
 def update(name, source, ref=None):
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", name):
         raise ValueError("invalid skill name")
@@ -82,9 +90,7 @@ def update(name, source, ref=None):
                 shutil.copy2(license_file, folder / license_file.name)
         pinned = source.get("pinned", False)
         dest = (CACHE if pinned else VENDOR) / name
-        stamp(name).unlink(missing_ok=True)
-        if dest.exists():
-            shutil.rmtree(dest)
+        discard(name)
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copytree(folder, dest, symlinks=True)
         if pinned:
@@ -130,16 +136,21 @@ def main():
                 failed = True
                 continue
             old = lock.get(name, {})
-            if old.get("tree") == got["tree"]:
+            origin = {"repo": source["repo"], "path": source["path"]}
+            if old == {**origin, "commit": old.get("commit"), "tree": got["tree"]}:
                 # The repo moved on but this skill didn't, so keep the lock (and cache) as is.
                 if stamp(name).exists():
                     stamp(name).write_text(old["commit"])
                 print(f"  ✓ {name}: no changes")
                 continue
-            lock[name] = {"repo": source["repo"], "path": source["path"], **got}
+            lock[name] = {**origin, **got}
             print(f"  ✓ {name}: {old.get('commit', 'new')[:10]} → {got['commit'][:10]}")
     if args != ["--pinned"]:
-        lock = {name: lock[name] for name in sorted(lock) if name in sources}
+        for name in [name for name in lock if name not in sources]:
+            discard(name)
+            del lock[name]
+            print(f"  ✓ {name}: removed, no longer in sources.json")
+        lock = dict(sorted(lock.items()))
         LOCK.write_text(json.dumps(lock, indent=2) + "\n")
     sys.exit(failed)
 

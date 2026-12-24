@@ -165,7 +165,9 @@ if [ "$DRY_RUN" = 0 ]; then
 fi
 export PATH="$HOME/.local/bin:$PATH"   # where the claude installer puts it
 bash "$S/sync.sh"
-if [ "$WITH_PLUGINS" = 1 ] && use_claude && wants skills; then bash "$S/plugins.sh"; fi
+if [ "$WITH_PLUGINS" = 1 ] && use_claude && wants skills; then
+  bash "$S/plugins.sh" || warn "some plugins could not be installed"
+fi
 if [ "$DRY_RUN" = 1 ]; then
   echo; echo "Dry run complete; nothing was changed."
 else

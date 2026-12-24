@@ -46,7 +46,8 @@ if ! use_claude; then :
 elif have claude; then
   ok "claude ($(claude --version 2>/dev/null | head -1))"
 elif confirm "Claude Code CLI not found. Install it with the official installer?"; then
-  run bash -c 'curl -fsSL https://claude.ai/install.sh | bash'
+  run bash -c 'set -o pipefail; curl -fsSL https://claude.ai/install.sh | bash' ||
+    warn "Claude Code install failed; plugins and MCP servers will be skipped"
   export PATH="$HOME/.local/bin:$PATH"
 else
   warn "claude not installed; plugins and MCP servers will be skipped"
@@ -58,7 +59,8 @@ elif have codex; then
 elif ! have npm; then
   warn "codex not installed (install it with: npm install -g @openai/codex)"
 elif confirm "Codex CLI not found. Install it with npm?"; then
-  run npm install -g @openai/codex
+  run npm install -g @openai/codex ||
+    warn "Codex install failed; its files are still set up for when you install it"
 else
   warn "codex not installed; its files are still set up for when you install it"
 fi

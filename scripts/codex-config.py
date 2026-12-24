@@ -10,6 +10,7 @@ parsed and compared with the intended merge before anything is written; on a mis
 nothing is touched. Exit codes: 0 up to date or written, 3 changes needed (--check).
 """
 
+import copy
 import json
 import os
 import re
@@ -20,6 +21,10 @@ import tomllib
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
+# Codex rejects a server that mixes keys of the two transports.
+STDIO_KEYS = ("command", "args", "env", "env_vars", "cwd")
+HTTP_KEYS = ("url", "bearer_token_env_var", "http_headers", "env_http_headers",
+             "http_headers_helper", "oauth", "oauth_resource", "auth")
 INLINE = {("tui", "status_line_provider")}  # tables written as { ... } on one line
 
 
@@ -94,17 +99,18 @@ def header(line):
     return tuple(path)
 
 
-def assign(lines, table, key, value):
-    entry = f"{toml_key(key)} = {toml(value)}"
+def section(lines, table):
+    """Line range of a table's own keys, or None if it has no [header]."""
     start = 0
     if table:
         start = next((i + 1 for i, line in enumerate(lines) if header(line) == table), None)
         if start is None:
-            if lines and lines[-1].strip():
-                lines.append("")
-            lines += [f"[{'.'.join(map(toml_key, table))}]", entry]
-            return
-    end = next((i for i in range(start, len(lines)) if header(lines[i])), len(lines))
+            return None
+    return start, next((i for i in range(start, len(lines)) if header(lines[i])), len(lines))
+
+
+def find(lines, start, end, key):
+    """Line range of `key = ...` within a section, or None."""
     for i in range(start, end):
         for stop in range(i + 1, end + 1):  # values may span lines
             try:
@@ -114,9 +120,32 @@ def assign(lines, table, key, value):
                     break
                 continue
             if list(parsed) == [key]:
-                lines[i:stop] = [entry]
-                return
+                return i, stop
             break
+    return None
+
+
+def remove(lines, table, key):
+    if found := section(lines, table):
+        if at := find(lines, *found, key):
+            del lines[slice(*at)]
+    path = (*table, key)  # the key may also be a [table.key] section, with its own children
+    while (i := next((i for i, line in enumerate(lines) if (header(line) or ())[:len(path)] == path), None)) is not None:
+        del lines[i:next((j for j in range(i + 1, len(lines)) if header(lines[j])), len(lines))]
+
+
+def assign(lines, table, key, value):
+    entry = f"{toml_key(key)} = {toml(value)}"
+    found = section(lines, table)
+    if found is None:
+        if lines and lines[-1].strip():
+            lines.append("")
+        lines += [f"[{'.'.join(map(toml_key, table))}]", entry]
+        return
+    start, end = found
+    if at := find(lines, start, end, key):
+        lines[slice(*at)] = [entry]
+        return
     while end > start and not lines[end - 1].strip():
         end -= 1
     lines.insert(end, entry)
@@ -139,12 +168,23 @@ def main():
 
     text = config.read_text("utf-8") if config.exists() else ""
     current = tomllib.loads(text)
-    expected = merge(current, wanted)
+    stale = []
+    for name, server in wanted.get("mcp_servers", {}).items():
+        existing = current.get("mcp_servers", {}).get(name, {})
+        stale += [(name, key) for key in (STDIO_KEYS if "url" in server else HTTP_KEYS) if key in existing]
+    base = copy.deepcopy(current)
+    for name, key in stale:
+        del base["mcp_servers"][name][key]
+    expected = merge(base, wanted)
     if expected == current:
         print("  ✓ config.toml (already up to date)")
         return 0
 
     lines = text.splitlines()
+    for name, key in stale:
+        if mode:
+            print(f"    remove mcp_servers.{name}.{key}")
+        remove(lines, ("mcp_servers", name), key)
     for table, key, value in leaves(wanted):
         node = current
         for part in table:
