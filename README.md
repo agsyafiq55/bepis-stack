@@ -34,7 +34,7 @@ To skip the questions:
 | Flag | Values |
 |---|---|
 | `--harness` | `claude`, `codex`, `both` |
-| `--components` | `skills`, `mcp`, `statusline`, `settings` (Claude Code theme, commands, agents, hooks), `all` |
+| `--components` | `skills`, `mcp`, `statusline`, `settings` (global instructions; Claude Code theme, commands, agents, hooks), `all` |
 | `--yes` | don't ask anything, including before installing a missing harness CLI |
 | `--plain` | numbered questions instead of the full-screen picker (used automatically if the terminal can't show it) |
 | `--dry-run` | show what would happen |
@@ -52,6 +52,7 @@ skills/
   sources.lock.json      the exact upstream commit of each mirror
 mcp/servers.json         MCP servers, one list for every harness
 statusline/statusline.py one status line for every harness
+instructions/global.md   standing rules for every session, one file for every harness
 claude/                  Claude Code only: settings, agents, commands, hooks, output styles
 codex/config.toml        Codex only: settings
 plugins/plugins.txt      Claude Code plugins
@@ -65,6 +66,7 @@ scripts/                 sync.sh, update-skills.py, doctor.sh, ...
 | Skills | `~/.claude/skills/` | `~/.agents/skills/` |
 | MCP servers | user scope, via `claude mcp` | `~/.codex/config.toml` |
 | Status line | `~/.claude/statusline/` | `~/.codex/statusline/` |
+| Global instructions | `~/.claude/CLAUDE.md` | `~/.codex/AGENTS.md` |
 | Settings | merged into `~/.claude/settings.json` | merged into `~/.codex/config.toml` |
 
 In merged files repo values win and everything else on the machine is kept. Anything overwritten that sync didn't install itself is backed up to `~/.claude/backups/` or `~/.codex/backups/`. Removing something from the repo doesn't uninstall it. Skills are replaced as whole folders, so edit them here; if you edited an installed copy, it's backed up first.
@@ -72,6 +74,14 @@ In merged files repo values win and everything else on the machine is kept. Anyt
 Run `scripts/doctor.sh` to check that a machine matches the repo.
 
 ## Skills
+
+| Skill | What it does | How to use it |
+|---|---|---|
+| `i-have-adhd` | answers lead with the next action, in short numbered steps | a short version is always on through the global instructions; type `/i-have-adhd` (Codex: `$i-have-adhd`) for the full rules |
+| `explain-visually` | one-page visual explanations in the browser, using few tokens | ask to visualise, diagram or "show me" something |
+| `frontend-design`, `design-taste-frontend` | better-looking UI and websites | picked up automatically |
+
+`explain-visually` keeps the agent's part small: it writes only the content, and a script adds the styling. Pages are saved in `~/.agents/diagrams/`. Diagrams load Mermaid from a CDN, so they need internet.
 
 **My own:** create `skills/own/<name>/SKILL.md` and sync.
 
@@ -94,7 +104,15 @@ Run `scripts/doctor.sh` to check that a machine matches the repo.
 
 To customise a mirrored skill, copy it to `skills/own/` under a new name; edits in `vendor/` are overwritten.
 
+## Global instructions
+
+`instructions/global.md` holds my preferences: how agents should write, work, check and use git. Harnesses load it in every session, so keep it short, and keep private details out because this repo is public. A project's own `CLAUDE.md` or `AGENTS.md` adds to it. It's guidance, not enforcement.
+
+Sync replaces the whole installed file, backing up the old one, so make changes here.
+
 ## MCP servers
+
+**Playwright** lets agents open the app they're building, click through it and take screenshots to check their own work. It needs Node.js 20+ and Google Chrome. It runs without a window and starts each session logged out; remove `--headless` in `mcp/servers.json` to watch it. Screenshots go to `/tmp/playwright-mcp`.
 
 Add to `mcp/servers.json` and sync. This repo is public, so **never put secrets in it**; name environment variables instead.
 

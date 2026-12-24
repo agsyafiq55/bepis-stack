@@ -10,5 +10,9 @@
   "excalidraw": {
     "url": "https://mcp.excalidraw.com/mcp",
     "harnesses": ["codex"]
+  },
+  "playwright": {
+    "command": "npx",
+    "args": ["-y", "@playwright/mcp@latest", "--headless", "--isolated", "--output-dir", "/tmp/playwright-mcp"]
   }
 }

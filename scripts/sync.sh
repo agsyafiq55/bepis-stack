@@ -4,6 +4,7 @@
 #   claude/      → ~/.claude               statusline/ → ~/.claude and ~/.codex
 #   codex/       → ~/.codex/config.toml    skills/     → ~/.claude/skills and ~/.agents/skills
 #   mcp/servers.json → both, in each harness's own format
+#   instructions/global.md → ~/.claude/CLAUDE.md and ~/.codex/AGENTS.md
 #
 # - Config files are merged: repo values win, everything else on the machine is kept.
 # - Skills are replaced as whole folders, so files dropped upstream disappear too.
@@ -167,6 +168,7 @@ done < <(managed_entries)
 if wants statusline; then materialize "$CLAUDE_DIR/statusline"; fi
 if wants skills; then materialize "$CLAUDE_DIR/skills"; fi
 if wants statusline; then copy_file "$REPO_DIR/statusline/statusline.py" "$CLAUDE_DIR/statusline/statusline.py"; fi
+if wants settings; then materialize "$CLAUDE_DIR/CLAUDE.md"; copy_file "$INSTRUCTIONS" "$CLAUDE_DIR/CLAUDE.md"; fi
 if wants skills; then sync_skills "$CLAUDE_DIR/skills" claude; fi
 if wants mcp; then sync_claude_mcp; fi
 fi
@@ -174,6 +176,7 @@ fi
 if use_codex; then
   section "Codex → $CODEX_DIR"
   if wants statusline; then copy_file "$REPO_DIR/statusline/statusline.py" "$CODEX_DIR/statusline/statusline.py"; fi
+  if wants settings; then materialize "$CODEX_DIR/AGENTS.md"; copy_file "$INSTRUCTIONS" "$CODEX_DIR/AGENTS.md"; fi
   if wants skills; then sync_skills "$AGENTS_SKILLS_DIR" codex; fi
   if [ "$DRY_RUN" = 1 ]; then
     python3 "$REPO_DIR/scripts/codex-config.py" "$CODEX_DIR" --dry-run || true   # it says why

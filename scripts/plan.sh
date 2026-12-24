@@ -42,7 +42,15 @@ for h in $HARNESSES; do
   fi
   if wants mcp; then list_mcp "$h" | list "MCP servers"; fi
   if wants statusline; then info "Status line"; info "  • model, 5-hour usage, context, weekly usage"; fi
-  if wants settings && [ "$h" = claude ]; then info "Other settings"; info "  • theme, commands, agents, hooks, output styles"; fi
+  if wants settings; then
+    info "Other settings"
+    if [ "$h" = claude ]; then
+      info "  • global instructions ${C_DIM}(${CLAUDE_DIR/#$HOME/~}/CLAUDE.md)${C_RESET}"
+      info "  • theme, commands, agents, hooks, output styles"
+    else
+      info "  • global instructions ${C_DIM}(${CODEX_DIR/#$HOME/~}/AGENTS.md)${C_RESET}"
+    fi
+  fi
 done
 echo
 info "${C_DIM}Existing files are backed up before they are changed.${C_RESET}"

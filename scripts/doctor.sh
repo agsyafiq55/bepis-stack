@@ -70,6 +70,7 @@ while IFS= read -r name; do
 done < <(managed_entries)
 
 if wants statusline; then check_file "$REPO_DIR/statusline/statusline.py" "$CLAUDE_DIR/statusline/statusline.py"; fi
+if wants settings; then check_file "$INSTRUCTIONS" "$CLAUDE_DIR/CLAUDE.md"; fi
 if wants skills; then check_skills "$CLAUDE_DIR/skills" claude; fi
 if wants mcp; then
 claude_json="$HOME/.claude.json"
@@ -87,6 +88,7 @@ fi
 if use_codex; then
   section "Codex ($CODEX_DIR)"
   if wants statusline; then check_file "$REPO_DIR/statusline/statusline.py" "$CODEX_DIR/statusline/statusline.py"; fi
+  if wants settings; then check_file "$INSTRUCTIONS" "$CODEX_DIR/AGENTS.md"; fi
   if wants skills; then check_skills "$AGENTS_SKILLS_DIR" codex; fi
   if python3 "$REPO_DIR/scripts/codex-config.py" "$CODEX_DIR" --check; then :; else
     fail "config.toml is missing repo values (run scripts/sync.sh)"
