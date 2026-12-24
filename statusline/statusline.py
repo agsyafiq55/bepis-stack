@@ -14,7 +14,7 @@ import time
 
 CELLS = 10
 NARROW_CELLS = 5
-NARROW_BELOW = 92  # columns
+NARROW_BELOW = 98  # columns
 
 URI = "ui://bepis-statusline/footer"
 TOOL = {
@@ -27,7 +27,7 @@ TOOL = {
         "openai/ui": {"entrypoints": [{"type": "statusline", "resourceUri": URI}]}
     },
 }
-ANSI = {"red": 31}
+ANSI = {"red": 31, "grey": 90}
 RED_FROM = 85  # percent
 
 
@@ -38,8 +38,7 @@ def segments(model, five_hour, resets_at, context, weekly, cells=CELLS):
         for label, pct in (("5h", five_hour), ("ctx", context), ("wk", weekly))
     ]
     if resets_at:
-        color, text = parts[1]
-        parts[1] = color, f"{text} ↻ {time.strftime('%H:%M', time.localtime(resets_at))}"
+        parts.insert(2, ("grey", time.strftime("resets %H:%M", time.localtime(resets_at))))
     return parts
 
 
@@ -98,7 +97,7 @@ def codex_tree(state):
         "type": "row",
         "props": {"gap": 2, "rowGap": 0, "wrap": "wrap"},
         "children": [
-            {"type": "text", "props": {"color": color} if color else {}, "children": [text]}
+            {"type": "text", "props": {"color": color} if color == "red" else {}, "children": [text]}
             for color, text in parts
         ],
     }
