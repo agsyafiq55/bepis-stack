@@ -52,6 +52,26 @@ class Statusline(unittest.TestCase):
         self.assertEqual(self.codex(both)[1], "5h ██████████ 120%")
 
 
+class ExplainVisually(unittest.TestCase):
+    def render(self, title, body):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = subprocess.run(
+                [sys.executable, REPO / "skills/own/explain-visually/render.py", title, "--no-open"],
+                input=body, text=True, capture_output=True, env={**os.environ, "EXPLAIN_DIR": tmp})
+            return out.returncode, Path(out.stdout.strip()).read_text("utf-8") if out.stdout else ""
+
+    def test_wraps_fragment(self):
+        code, page = self.render("a < b", '<div class="bar" style="width:50%">x</div>')
+        self.assertEqual(code, 0)
+        self.assertIn("<h1>a &lt; b</h1>", page)
+        self.assertIn('style="width:50%"', page)
+        self.assertNotIn("mermaid@", page)
+        self.assertIn("mermaid@", self.render("t", '<pre class="mermaid">flowchart LR</pre>')[1])
+
+    def test_rejects_empty_page(self):
+        self.assertNotEqual(self.render("t", "")[0], 0)
+
+
 class CodexConfig(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -144,7 +164,7 @@ class Sandbox(unittest.TestCase):
         self.home = self.tmp / "home"
         self.home.mkdir()
         self.repo = self.tmp / "repo"
-        for name in ("scripts", "claude", "codex", "mcp", "statusline", "plugins"):
+        for name in ("scripts", "claude", "codex", "mcp", "statusline", "plugins", "instructions"):
             shutil.copytree(REPO / name, self.repo / name)
         shutil.copy2(REPO / "install.sh", self.repo)
         self.sources({})
@@ -203,6 +223,18 @@ class Sandbox(unittest.TestCase):
         self.sync()
         self.assertFalse((installed / "notes.md").exists())
         self.assertEqual(len(list(self.home.glob(".claude/backups/*/.agents/skills/demo/notes.md"))), 1)
+
+    def test_global_instructions_reach_both_harnesses(self):
+        claude, codex = self.home / ".claude/CLAUDE.md", self.home / ".codex/AGENTS.md"
+        self.sync("claude codex", "skills")
+        self.assertFalse(claude.exists() or codex.exists())
+        claude.parent.mkdir(exist_ok=True)
+        claude.write_text("mine")
+        self.sync("claude codex", "settings")
+        wanted = (REPO / "instructions/global.md").read_text("utf-8")
+        self.assertEqual([claude.read_text("utf-8"), codex.read_text("utf-8")], [wanted, wanted])
+        backups = list((self.home / ".claude/backups").rglob("CLAUDE.md"))
+        self.assertEqual([b.read_text() for b in backups], ["mine"])
 
     def test_old_symlinks_are_replaced(self):
         self.write_skill(self.repo / "skills/own/demo")

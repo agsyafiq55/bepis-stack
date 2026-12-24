@@ -3,6 +3,7 @@
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CLAUDE_SRC="$REPO_DIR/claude"
+INSTRUCTIONS="$REPO_DIR/instructions/global.md"   # becomes CLAUDE.md and AGENTS.md
 CLAUDE_DIR="${CLAUDE_DIR:-$HOME/.claude}"
 CODEX_DIR="${CODEX_HOME:-$HOME/.codex}"
 AGENTS_SKILLS_DIR="$HOME/.agents/skills"   # where Codex looks for personal skills

@@ -97,7 +97,7 @@ ask_components() {
   info "1) Skills"
   info "2) MCP servers"
   info "3) Status line"
-  info "4) Other settings (Claude Code theme, commands, agents, hooks)"
+  info "4) Other settings (global instructions; Claude Code theme, commands, agents, hooks)"
   while true; do
     read -r -p "  Choose one or more, e.g. 1 3 [$default]: " reply || cancel
     picked="" bad=0

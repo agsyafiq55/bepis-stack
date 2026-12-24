@@ -25,7 +25,7 @@ COMPONENTS = [
     ("skills", "Skills", "my own, mirrored ones and Claude Code plugins"),
     ("mcp", "MCP servers", "external tools and data"),
     ("statusline", "Status line", "model, 5-hour usage, context, weekly usage"),
-    ("settings", "Other settings", "Claude Code theme, commands, agents, hooks"),
+    ("settings", "Other settings", "global instructions; Claude Code theme, commands, hooks"),
 ]
 STEPS = {"harness": "Harness", "components": "Components", "review": "Review"}
 MIN_ROWS, MIN_COLS = 14, 50

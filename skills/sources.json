@@ -9,5 +9,10 @@
     "path": "skills/taste-skill",
     "claudePlugin": "taste-skill@taste-skill",
     "pinned": true
+  },
+  "i-have-adhd": {
+    "repo": "ayghri/i-have-adhd",
+    "path": "skills/i-have-adhd",
+    "claudePlugin": "i-have-adhd@i-have-adhd"
   }
 }
