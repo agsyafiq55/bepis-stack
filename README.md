@@ -137,10 +137,10 @@ Vercel, Exa and Excalidraw are Codex-only here because Claude Code already gets 
 ## Status line
 
 ```
-Opus 5.6  5h ██░░░░░░░░ 24%  ctx ████░░░░░░ 42%  wk ████████░░ 88%
+Opus 5.6  5h ██░░░░░░░░ 24% ↻ 18:30  ctx ████░░░░░░ 42%  wk ████████░░ 88%
 ```
 
-Model, 5-hour usage, context window, weekly usage. Bars show how much is **used**: red from 85%, plain text below that. `--` means the harness hasn't reported it, which is normal until the first response, or if the plan has no such limit.
+Model, 5-hour usage and when it resets (`↻`, local time), context window, weekly usage. Bars show how much is **used**: red from 85%, plain text below that. `--` means the harness hasn't reported it, which is normal until the first response, or if the plan has no such limit.
 
 Codex can't run a status line command, so there the same script runs as a small local MCP server that Codex asks for its footer (0.180+). `/statusline` switches it off.
 
