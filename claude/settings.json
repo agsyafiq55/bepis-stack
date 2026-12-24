@@ -1,7 +1,7 @@
 {
   "statusLine": {
     "type": "command",
-    "command": "~/.claude/statusline/statusline.sh"
+    "command": "python3 ~/.claude/statusline/statusline.py"
   },
   "theme": "dark"
 }

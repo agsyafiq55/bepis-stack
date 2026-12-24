@@ -7,7 +7,7 @@
 ╚═════╝ ╚══════╝╚═╝     ╚═╝╚══════╝       ╚══════╝   ╚═╝   ╚═╝  ╚═╝ ╚═════╝╚═╝  ╚═╝
 ```
 
-My Claude Code CLI setup: settings, status line, skills, commands, agents, output styles, hooks and plugins. One command sets up a new machine.
+My setup for the coding harnesses I use, currently **Claude Code** and **Codex CLI**: skills, MCP servers, status line and settings. One command sets up a new machine.
 
 ## Quickstart
 
@@ -23,49 +23,102 @@ Or without cloning first (it clones to `~/Projects/bepis-stack`, override with `
 bash <(curl -fsSL https://raw.githubusercontent.com/agsyafiq55/bepis-stack/main/install.sh)
 ```
 
-Flags: `--dry-run` (show actions only), `--no-plugins` (skip plugin installs).
+The installer opens a full-screen picker: choose your harness, choose what to install, then review the exact skills and MCP servers before anything happens. Move with the arrow keys, tick with Space, continue with Enter, go back with ←. Your choices are saved in `~/.config/bepis-stack/selection`, and `scripts/sync.sh` and `scripts/doctor.sh` stick to them. Run `./install.sh` again to change them; unpicking something stops updating it but doesn't uninstall it.
 
-## How it works
+To skip the questions:
 
-`claude/` mirrors `~/.claude`, and **this repo is the source of truth**: change things here (usually by asking Claude Code in a session), then run `./install.sh` or `scripts/sync.sh` to copy them into `~/.claude`. Nothing is symlinked, so settings Claude Code writes itself (like the model picked with `/model`) stay on the machine and never dirty the repo.
+```bash
+./install.sh --harness codex --components skills,mcp --yes
+```
 
-How files are copied:
-- Directories (`skills/`, `commands/`, ...): repo files are copied over; files that exist only on the machine are left alone. Nothing is ever deleted, so removing something from the repo does not remove it from `~/.claude`.
-- `settings.json`: deep-merged. Repo values win; keys only the machine has (e.g. `model`) are kept. Keep machine-specific keys out of the repo file.
-- Anything that would be overwritten is backed up to `~/.claude/backups/bepis-<timestamp>/` first.
+| Flag | Values |
+|---|---|
+| `--harness` | `claude`, `codex`, `both` |
+| `--components` | `skills`, `mcp`, `statusline`, `settings` (Claude Code theme, commands, agents, hooks), `all` |
+| `--yes` | don't ask anything, including before installing a missing harness CLI |
+| `--plain` | numbered questions instead of the full-screen picker (used automatically if the terminal can't show it) |
+| `--dry-run` | show what would happen |
+| `--no-plugins` | skip Claude Code plugins, which otherwise come with skills |
 
-Credentials, history, sessions, projects and the plugin cache are never touched.
+Needs Python 3.11+.
+
+## Layout
 
 ```
-claude/
-  settings.json          model, theme, status line, permissions, hooks
-  statusline/            status line scripts (usage meter)
-  skills/                <name>/SKILL.md per skill
-  commands/              custom slash commands (*.md)
-  agents/                custom subagents (*.md)
-  output-styles/         output style mods
-  hooks/                 scripts referenced by hooks in settings.json
-plugins/plugins.txt      marketplaces + plugins to install
-scripts/
-  deps.sh                install git, jq, claude CLI if missing
-  sync.sh                copy claude/* into ~/.claude (merge settings.json)
-  plugins.sh             add marketplaces, install plugins
-  doctor.sh              check links, tools, settings, status line
+skills/
+  own/<name>/            skills I wrote
+  vendor/<name>/         mirrors of other people's skills (don't edit)
+  sources.json           where each mirror comes from
+  sources.lock.json      the exact upstream commit of each mirror
+mcp/servers.json         MCP servers, one list for every harness
+statusline/statusline.py one status line for every harness
+claude/                  Claude Code only: settings, agents, commands, hooks, output styles
+codex/config.toml        Codex only: settings
+plugins/plugins.txt      Claude Code plugins
+scripts/                 sync.sh, update-skills.py, doctor.sh, ...
 ```
+
+**This repo is the source of truth.** Change things here, then run `scripts/sync.sh`:
+
+| | Claude Code | Codex |
+|---|---|---|
+| Skills | `~/.claude/skills/` | `~/.agents/skills/` |
+| MCP servers | user scope, via `claude mcp` | `~/.codex/config.toml` |
+| Status line | `~/.claude/statusline/` | `~/.codex/statusline/` |
+| Settings | merged into `~/.claude/settings.json` | merged into `~/.codex/config.toml` |
+
+In merged files repo values win and everything else on the machine is kept. Anything overwritten that sync didn't install itself is backed up to `~/.claude/backups/` or `~/.codex/backups/`. Removing something from the repo doesn't uninstall it. Skills are replaced as whole folders, so edit them here; if you edited an installed copy, it's backed up first.
+
+Run `scripts/doctor.sh` to check that a machine matches the repo.
+
+## Skills
+
+**My own:** create `skills/own/<name>/SKILL.md` and sync.
+
+**Someone else's:** add it to `skills/sources.json`, run `scripts/update-skills.py <name>`, then sync. The key must match the `name:` in its `SKILL.md`.
+
+```json
+"frontend-design": {
+  "repo": "anthropics/claude-plugins-official",
+  "path": "plugins/frontend-design/skills/frontend-design"
+}
+```
+
+| Optional field | Meaning |
+|---|---|
+| `ref` | branch or tag to follow (default: the repo's default branch) |
+| `pinned` | `true` for big skills: commit only the upstream commit id, and download the files on sync |
+| `claudePlugin` | plugin that ships the same skill; if it's enabled, Claude Code's copy is skipped |
+
+**Staying up to date:** every Monday a GitHub Action checks upstream and opens a PR with the changes. Read the diff before merging, since skills are instructions the agents follow. It needs *Settings → Actions → General → Allow GitHub Actions to create and approve pull requests*. To update by hand, run `scripts/update-skills.py`.
+
+To customise a mirrored skill, copy it to `skills/own/` under a new name; edits in `vendor/` are overwritten.
+
+## MCP servers
+
+Add to `mcp/servers.json` and sync. This repo is public, so **never put secrets in it**; name environment variables instead.
+
+```json
+"remote-example": { "url": "https://example.com/mcp", "bearerTokenEnv": "EXAMPLE_TOKEN" },
+"local-example":  { "command": "npx", "args": ["-y", "some-mcp"], "envVars": ["SOME_API_KEY"] }
+```
+
+Also available: `headersEnv` (header → variable name), `headers` and `env` (plain, non-secret values), and `harnesses` (e.g. `["codex"]`; default is all). For servers that use OAuth, sign in once per machine: `/mcp` in Claude Code, `codex mcp login <name>` for Codex.
+
+Vercel, Exa and Excalidraw are Codex-only here because Claude Code already gets them from my claude.ai account.
 
 ## Status line
 
-`claude/statusline/statusline.sh` shows model, folder, a context-usage meter (green under 60%, yellow under 85%, red above), token totals and session cost:
-
 ```
-[Opus 5.5] bepis-stack | ctx ████░░░░░░ 42% | tokens in:12000 out:3400 | $0.01
+Opus 5.6  5h ██░░░░░░░░ 24%  ctx ████░░░░░░ 42%  wk ████████░░ 88%
 ```
 
-## Adding things
+Model, 5-hour usage, context window, weekly usage. Bars show how much is **used**: green under 60%, yellow under 85%, red above. `--` means the harness hasn't reported it, which is normal until the first response, or if the plan has no such limit.
 
-- **Skill**: create `claude/skills/<name>/SKILL.md`, then run `scripts/sync.sh`.
-- **Slash command / agent / output style**: drop a `.md` file into the matching folder, then sync.
-- **Plugin**: add `plugin <name>@<marketplace>` to `plugins/plugins.txt`, then run `scripts/plugins.sh`.
-- **New top-level item in `~/.claude`** (e.g. `CLAUDE.md`, `keybindings.json`): put it in `claude/` and sync.
+Codex can't run a status line command, so there the same script runs as a small local MCP server that Codex asks for its footer (0.180+). `/statusline` switches it off.
 
-Run `scripts/doctor.sh` any time to check `~/.claude` matches the repo.
+## Tests
+
+```bash
+python3 -m unittest discover tests
+```
