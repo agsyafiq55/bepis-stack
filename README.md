@@ -81,6 +81,7 @@ Run `scripts/doctor.sh` to check that a machine matches the repo.
 | `explain-visually` | one-page visual explanations in the browser, using few tokens | ask to visualise, diagram or "show me" something |
 | `bepis-theme` | my colour theme, light and dark, with rules for using it | picked up automatically, or say "use my theme" |
 | `frontend-design`, `design-taste-frontend` | better-looking UI and websites | picked up automatically |
+| `herdr` | lets agents control [herdr](https://herdr.dev) panes, tabs and other agents | start the agent inside herdr, then mention herdr in your request |
 
 `explain-visually` keeps the agent's part small: it writes only the content, and a script adds the styling. Pages are saved in `~/.agents/diagrams/`. Diagrams load Mermaid from a CDN, so they need internet.
 

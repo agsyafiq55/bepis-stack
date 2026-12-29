@@ -14,5 +14,9 @@
     "repo": "ayghri/i-have-adhd",
     "path": "skills/i-have-adhd",
     "claudePlugin": "i-have-adhd@i-have-adhd"
+  },
+  "herdr": {
+    "repo": "herdrdev/herdr",
+    "path": "skills/herdr"
   }
 }
